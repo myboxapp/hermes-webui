@@ -1198,6 +1198,7 @@ const LOCALES = {
     kanban_status_archived: 'Archived',
     tab_todos: 'Todos',
     tab_insights: 'Insights',
+    tab_apps: 'Apps',
     tab_dashboard: 'Hermes Dashboard',
     dashboard_loopback_warning: 'Dashboard is loopback-only on the server. Either browse from the server itself or restart it with --host 0.0.0.0 (insecure).',
     tab_logs: 'Logs',

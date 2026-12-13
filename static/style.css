@@ -5366,8 +5366,18 @@ main.main > #mainKanban,
 main.main > #mainWorkspaces,
 main.main > #mainProfiles,
 main.main > #mainInsights,
+main.main > #mainApps,
 main.main > #mainLogs{display:none;}
-main.main:not(.showing-settings):not(.showing-skills):not(.showing-memory):not(.showing-tasks):not(.showing-kanban):not(.showing-workspaces):not(.showing-profiles):not(.showing-insights):not(.showing-logs):not(.showing-plugin) > #mainChat{display:flex;}
+main.main:not(.showing-settings):not(.showing-skills):not(.showing-memory):not(.showing-tasks):not(.showing-kanban):not(.showing-workspaces):not(.showing-profiles):not(.showing-insights):not(.showing-apps):not(.showing-logs):not(.showing-plugin) > #mainChat{display:flex;}
+main.main.showing-apps > #mainApps{display:flex;flex-direction:column;flex:1;overflow-y:auto;}
+.apps-grid-view{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;width:100%;}
+@media (max-width: 600px) {
+  .apps-grid-view{grid-template-columns:1fr;gap:12px;}
+  #appsContent{padding:12px 10px !important;}
+  .app-card{padding:14px !important;}
+}
+.app-badge-running{color:var(--success,#10b981);background:rgba(16,185,129,0.15);}
+.app-badge-stopped{color:var(--muted,#9ca3af);background:rgba(156,163,175,0.12);}
 main.main.showing-settings > #mainSettings{display:flex;overflow-y:auto;}
 main.main.showing-skills > #mainSkills{display:flex;}
 main.main.showing-memory > #mainMemory{display:flex;}

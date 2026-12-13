@@ -1,0 +1,43 @@
+[
+  {
+    "id": "it-asset-tracker",
+    "name": "IT Asset Tracker",
+    "description": "IT hardware & asset management inventory system",
+    "port": 5050,
+    "dir": "/home/hermes/it-asset-tracker",
+    "start_cmd": "cd /home/hermes/it-asset-tracker && nohup node server.js > server.log 2>&1 & sleep 1; nohup /home/hermes/.local/bin/cloudflared tunnel --url http://127.0.0.1:5050 > tunnel.log 2>&1 &",
+    "stop_cmd": "fuser -k 5050/tcp 2>/dev/null || true; pkill -f 'cloudflared.*5050' 2>/dev/null || true",
+    "category": "Productivity"
+  },
+  {
+    "id": "trip-kitty-app",
+    "name": "TripKitty",
+    "description": "Collaborative trip fund & shared expense pool manager (INR ₹)",
+    "port": 8000,
+    "dir": "/home/hermes/trip-kitty-app",
+    "url": "https://tripkitty.apps.mysoftnotes.com",
+    "start_cmd": "cd /home/hermes/trip-kitty-app && nohup python3 -m uvicorn app:app --host 127.0.0.1 --port 8000 > server.log 2>&1 & sleep 1; nohup /home/hermes/.local/bin/cloudflared tunnel --url http://127.0.0.1:8000 > tunnel.log 2>&1 &",
+    "stop_cmd": "fuser -k 8000/tcp 2>/dev/null || true; pkill -f 'cloudflared.*8000' 2>/dev/null || true",
+    "category": "Finance"
+  },
+  {
+    "id": "rubik-circles-app",
+    "name": "Rubik's Circles 3D",
+    "description": "3D Rubik's cube synchronized with 9 interlocking gear tracks (Three.js)",
+    "port": 8085,
+    "dir": "/home/hermes/rubik-circles-app",
+    "start_cmd": "cd /home/hermes/rubik-circles-app && nohup python3 -m http.server 8085 > server.log 2>&1 & sleep 1; nohup /home/hermes/.local/bin/cloudflared tunnel --url http://127.0.0.1:8085 > tunnel.log 2>&1 &",
+    "stop_cmd": "fuser -k 8085/tcp 2>/dev/null || true; pkill -f 'cloudflared.*8085' 2>/dev/null || true",
+    "category": "Gaming"
+  },
+  {
+    "id": "sales-app",
+    "name": "SalesApp Backend",
+    "description": "Sales system backend service (NestJS)",
+    "port": 3000,
+    "dir": "/home/github-runner/actions-runner/_work/SalesApp/SalesApp/backend",
+    "start_cmd": "cd /home/github-runner/actions-runner/_work/SalesApp/SalesApp/backend && nohup node dist/src/main.js > /tmp/salesapp.log 2>&1 &",
+    "stop_cmd": "fuser -k 3000/tcp 2>/dev/null || true",
+    "category": "Backend Service"
+  }
+]

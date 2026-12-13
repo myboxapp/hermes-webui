@@ -18651,6 +18651,10 @@ def handle_get(handler, parsed) -> bool:
         return True
 
     # ── Insights / knowledge status ──
+    if parsed.path == "/api/apps":
+        from api.apps_manager import get_all_apps_status
+        return j(handler, get_all_apps_status())
+
     if parsed.path == "/api/insights":
         return _handle_insights(handler, parsed)
     if parsed.path == "/api/project-os/dashboard":
@@ -20217,6 +20221,16 @@ def handle_post(handler, parsed) -> bool:
 
     if parsed.path == "/api/escape/authorize":
         return _handle_escape_authorize(handler, parsed, body)
+
+    if parsed.path == "/api/apps/start":
+        from api.apps_manager import start_application
+        app_id = str(body.get("id") or "").strip()
+        return j(handler, start_application(app_id))
+
+    if parsed.path == "/api/apps/stop":
+        from api.apps_manager import stop_application
+        app_id = str(body.get("id") or "").strip()
+        return j(handler, stop_application(app_id))
 
     if parsed.path == "/api/updates/check":
         settings = load_settings()

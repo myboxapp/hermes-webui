@@ -43,9 +43,9 @@ let _logsSeverityFilter = 'all';
 const APP_TITLEBAR_KEYS = {
   chat: 'tab_chat', tasks: 'tab_tasks', skills: 'tab_skills',
   memory: 'tab_memory', workspaces: 'tab_workspaces',
-  profiles: 'tab_profiles', todos: 'tab_todos', insights: 'tab_insights', logs: 'tab_logs', settings: 'tab_settings',
+  profiles: 'tab_profiles', todos: 'tab_todos', insights: 'tab_insights', apps: 'tab_apps', logs: 'tab_logs', settings: 'tab_settings',
 };
-const MAIN_VIEW_PANELS = ['settings','skills','memory','tasks','kanban','workspaces','profiles','insights','logs','plugin'];
+const MAIN_VIEW_PANELS = ['settings','skills','memory','tasks','kanban','workspaces','profiles','insights','apps','logs','plugin'];
 const MAIN_VIEW_SIDEBAR_PANEL_FALLBACKS = { plugin: 'settings' };
 
 /**
@@ -472,6 +472,7 @@ async function switchPanel(name, opts = {}) {
   if (nextPanel === 'profiles') await loadProfilesPanel();
   if (nextPanel === 'todos') loadTodos();
   if (nextPanel === 'insights') await loadInsights();
+  if (nextPanel === 'apps') await loadAppsPanel();
   if (nextPanel === 'logs') await loadLogs();
   _syncLogsAutoRefresh();
   if (typeof _syncSystemHealthMonitorVisibility === 'function') _syncSystemHealthMonitorVisibility();
@@ -5030,6 +5031,155 @@ function insightsRangeInputs() {
   // loadInsights() drops any stale in-flight response.
   _insightsReqToken++;
   loadInsights();
+}
+
+// ── Apps panel ──
+let _appsLoading = false;
+const _esc = (s) => (s == null ? '' : String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
+
+async function loadAppsPanel(forceRefresh) {
+  const grid = $('appsGrid');
+  const sidebarList = $('appsSidebarList');
+  const sidebarStats = $('appsSidebarStats');
+  const summaryStatus = $('appsSummaryStatus');
+
+  if (_appsLoading) return;
+  _appsLoading = true;
+
+  if (grid && !grid.querySelector('.app-card')) {
+    grid.innerHTML = '<div style="color:var(--muted);font-size:13px">Checking server applications...</div>';
+  }
+
+  try {
+    const res = await fetch('/api/apps');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const apps = data.apps || [];
+
+    if (sidebarStats) {
+      sidebarStats.textContent = `${data.running_count || 0} of ${data.total || apps.length} running`;
+    }
+    if (summaryStatus) {
+      summaryStatus.textContent = `${data.running_count || 0} of ${data.total || apps.length} active service(s) running on this server`;
+    }
+
+    if (sidebarList) {
+      if (!apps.length) {
+        sidebarList.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:8px">No apps configured</div>';
+      } else {
+        sidebarList.innerHTML = apps.map(app => {
+          const isRunning = app.status === 'running';
+          const badgeClass = isRunning ? 'app-badge-running' : 'app-badge-stopped';
+          const badgeColor = isRunning ? '#10b981' : '#6b7280';
+          const badgeBg = isRunning ? 'rgba(16, 185, 129, 0.15)' : 'rgba(107, 114, 128, 0.15)';
+          return `
+            <div class="apps-sidebar-item" style="background:var(--card-bg, rgba(255,255,255,0.03));border:1px solid var(--border-subtle, rgba(255,255,255,0.06));border-radius:8px;padding:12px;margin-bottom:8px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px;">
+                <div style="font-size:14px;font-weight:600;color:var(--text, #fff);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                  ${_esc(app.name)}
+                </div>
+                <span style="font-size:10px;padding:2px 8px;border-radius:10px;font-weight:600;color:${badgeColor};background:${badgeBg};text-transform:uppercase;white-space:nowrap;">
+                  ${app.status}
+                </span>
+              </div>
+              <div style="font-size:11px;color:var(--muted);margin-bottom:8px;">
+                ${_esc(app.description || '')}
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;gap:6px;">
+                <div style="color:var(--muted);font-family:monospace;">
+                  Port: ${app.port || 'N/A'}
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="panel-head-btn" onclick="handleAppAction('${_esc(app.id)}', 'start')" style="padding:2px 8px;font-size:11px;height:24px;" ${isRunning ? 'disabled style="padding:2px 8px;font-size:11px;height:24px;opacity:0.4;cursor:not-allowed;"' : ''}>
+                    ▶
+                  </button>
+                  <button type="button" class="panel-head-btn" onclick="handleAppAction('${_esc(app.id)}', 'stop')" style="padding:2px 8px;font-size:11px;height:24px;" ${!isRunning ? 'disabled style="padding:2px 8px;font-size:11px;height:24px;opacity:0.4;cursor:not-allowed;"' : ''}>
+                    ⏹
+                  </button>
+                  ${app.public_url ? `<a href="${_esc(app.public_url)}" target="_blank" rel="noopener" class="panel-head-btn" style="padding:2px 8px;font-size:11px;height:24px;text-decoration:none;display:inline-flex;align-items:center;">Open ↗</a>` : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    if (grid) {
+      if (!apps.length) {
+        grid.innerHTML = '<div style="color:var(--muted);font-size:13px">No applications detected on this server.</div>';
+      } else {
+        grid.innerHTML = apps.map(app => {
+          const isRunning = app.status === 'running';
+          const badgeColor = isRunning ? '#10b981' : '#6b7280';
+          const badgeBg = isRunning ? 'rgba(16, 185, 129, 0.15)' : 'rgba(107, 114, 128, 0.15)';
+          const urlLink = app.public_url ? `<a href="${_esc(app.public_url)}" target="_blank" rel="noopener" style="color:var(--accent, #6366f1);text-decoration:none;word-break:break-all;font-size:12px;display:inline-flex;align-items:center;gap:4px;">🌐 ${_esc(app.public_url)}</a>` :
+                          (isRunning && app.local_url ? `<span style="color:var(--muted);font-size:12px;">Local: ${_esc(app.local_url)}</span>` : `<span style="color:var(--muted);font-size:12px;">Offline</span>`);
+
+          return `
+            <div class="app-card" id="app-card-${_esc(app.id)}" style="background:var(--card-bg, #18181b);border:1px solid var(--border-subtle, rgba(255,255,255,0.08));border-radius:10px;padding:18px 20px;display:flex;flex-direction:column;gap:14px;box-shadow:0 4px 12px rgba(0,0,0,0.15);">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+                <div>
+                  <div style="font-size:16px;font-weight:600;color:var(--text, #fff);display:flex;align-items:center;gap:8px;">
+                    ${_esc(app.name)}
+                    <span style="font-size:11px;padding:2px 8px;border-radius:12px;background:var(--bg-subtle, rgba(255,255,255,0.08));color:var(--muted);font-weight:normal;">${_esc(app.category)}</span>
+                  </div>
+                  <div style="font-size:12px;color:var(--muted);margin-top:4px;">${_esc(app.description)}</div>
+                </div>
+                <span style="font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px;color:${badgeColor};background:${badgeBg};text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap;">
+                  ● ${app.status}
+                </span>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:4px;background:var(--bg-card-sub, rgba(0,0,0,0.2));padding:10px 12px;border-radius:6px;border:1px solid var(--border-subtle, rgba(255,255,255,0.04));">
+                <div style="font-size:11px;color:var(--muted);font-family:monospace;">Port: ${app.port || 'N/A'} ${app.dir ? ' • ' + _esc(app.dir) : ''}</div>
+                <div>${urlLink}</div>
+              </div>
+
+              <div style="display:flex;gap:8px;margin-top:auto;justify-content:flex-end;align-items:center;">
+                <button type="button" class="panel-head-btn primary" onclick="handleAppAction('${_esc(app.id)}', 'start')" ${isRunning ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''}>
+                  ▶ Start
+                </button>
+                <button type="button" class="panel-head-btn" onclick="handleAppAction('${_esc(app.id)}', 'stop')" ${!isRunning ? 'disabled style="opacity:0.4;cursor:not-allowed;"' : ''}>
+                  ⏹ Stop
+                </button>
+                ${app.public_url ? `<a href="${_esc(app.public_url)}" target="_blank" rel="noopener" class="panel-head-btn" style="text-decoration:none;display:inline-flex;align-items:center;padding:0 12px;">Open ↗</a>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+  } catch (err) {
+    console.error('loadAppsPanel error:', err);
+    if (grid) grid.innerHTML = `<div style="color:var(--danger, #ef4444);font-size:13px">Failed to load apps: ${_esc(err.message)}</div>`;
+  } finally {
+    _appsLoading = false;
+  }
+}
+
+async function handleAppAction(appId, action) {
+  const card = $(`app-card-${appId}`);
+  if (card) {
+    const btns = card.querySelectorAll('button');
+    btns.forEach(b => { b.disabled = true; b.style.opacity = '0.5'; });
+  }
+
+  try {
+    const res = await fetch(`/api/apps/${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: appId })
+    });
+    const result = await res.json();
+    if (!result.success) {
+      alert(`Action failed: ${result.error || 'Unknown error'}`);
+    }
+  } catch (err) {
+    alert(`Error: ${err.message}`);
+  } finally {
+    await loadAppsPanel(true);
+  }
 }
 
 function _toDateLocal(d) {
